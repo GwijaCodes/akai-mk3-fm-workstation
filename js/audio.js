@@ -11,7 +11,7 @@ export const DRUM_SAMPLE_FILES = [
   "./drums/07_high_tom.wav",
   "./drums/08_rim.wav",
 ];
-// Drum sample index mapping: 0=Kick, 1=Snare Soft, 2=Snare Hard, 3=Closed Hat, 4=Open Hat, 5=Crash, 6=Ride, 7=High Tom, 8=Rim
+
 const DRUM_SAMPLE_INDEX_BY_INSTRUMENT = [0, 1, 3, 4, 5, 6, 7, 8];
 const HARD_SNARE_VELOCITY = 0.6;
 
