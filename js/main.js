@@ -34,8 +34,6 @@ import { hasWebMIDIAccess } from "./midi.js";
 import { renderSegmentDisplay } from "./ui.js";
 
 (() => {
-  let recorder = null,
-    chunks = [];
   let isPlaying = false,
     isOverdub = false,
     isRecWav = false;
@@ -1696,7 +1694,7 @@ import { renderSegmentDisplay } from "./ui.js";
       wavLength = 0;
       isRecWav = false;
       b.classList.remove("recording");
-      lbl.textContent = "AUDIO";
+      lbl.textContent = "WAV";
     }
   };
 

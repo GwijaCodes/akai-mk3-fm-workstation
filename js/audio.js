@@ -13,7 +13,22 @@ export const DRUM_SAMPLE_FILES = [
 ];
 
 const DRUM_SAMPLE_INDEX_BY_INSTRUMENT = [0, 1, 3, 4, 5, 6, 7, 8];
+const DRUM_PAN_BY_INSTRUMENT = [0, 0, -0.25, -0.25, -0.35, 0.35, -0.18, 0.18];
 const HARD_SNARE_VELOCITY = 0.6;
+
+function connectDrumVoice(context, gain, output, delaySend, instrument, when) {
+  if (typeof context.createStereoPanner !== "function") {
+    gain.connect(output);
+    if (delaySend) gain.connect(delaySend);
+    return;
+  }
+
+  const panner = context.createStereoPanner();
+  panner.pan.setValueAtTime(DRUM_PAN_BY_INSTRUMENT[instrument] ?? 0, when);
+  gain.connect(panner);
+  panner.connect(output);
+  if (delaySend) panner.connect(delaySend);
+}
 
 export class WavDrumEngine {
   constructor(sampleFiles = DRUM_SAMPLE_FILES) {
@@ -147,8 +162,9 @@ export class WavDrumEngine {
     gain.gain.setValueAtTime(gainLevel, startAt);
     source.connect(filter);
     filter.connect(gain);
-    gain.connect(this.output);
-    if (this.delaySend) gain.connect(this.delaySend);
+    connectDrumVoice(
+      this.context, gain, this.output, this.delaySend, instrument, startAt
+    );
 
     if (instrument === 3) {
       const voice = { source, gain, gainLevel };
@@ -631,7 +647,9 @@ export function createAudioEngine({
     const cutFreq = t.cut;
     const qVal = t.res;
 
-    const out = masterGain;
+    const routeDrum = gain => connectDrumVoice(
+      ctx, gain, masterGain, trkDlySends[3], pIdx, now
+    );
 
     if (pIdx === 0) {
       const dur = 0.32 * decScale;
@@ -645,8 +663,7 @@ export function createAudioEngine({
       g.gain.setValueAtTime(vol, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + dur);
       o.connect(g);
-      g.connect(out);
-      g.connect(trkDlySends[3]);
+      routeDrum(g);
       o.start(now);
       o.stop(now + dur + 0.03);
     } else if (pIdx === 1 || pIdx === 4) {
@@ -663,8 +680,7 @@ export function createAudioEngine({
       g.gain.exponentialRampToValueAtTime(0.001, now + dur);
       n.connect(f);
       f.connect(g);
-      g.connect(out);
-      g.connect(trkDlySends[3]);
+      routeDrum(g);
       n.start(now);
       n.stop(now + dur + 0.02);
     } else if (pIdx === 2 || pIdx === 3) {
@@ -681,8 +697,7 @@ export function createAudioEngine({
       g.gain.exponentialRampToValueAtTime(0.001, now + dur);
       n.connect(f);
       f.connect(g);
-      g.connect(out);
-      g.connect(trkDlySends[3]);
+      routeDrum(g);
       n.start(now);
       n.stop(now + dur + 0.02);
     } else {
@@ -696,8 +711,7 @@ export function createAudioEngine({
       g.gain.setValueAtTime(vol * 0.7, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + dur);
       o.connect(g);
-      g.connect(out);
-      g.connect(trkDlySends[3]);
+      routeDrum(g);
       o.start(now);
       o.stop(now + dur + 0.02);
     }
