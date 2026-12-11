@@ -124,6 +124,10 @@ export class WavDrumEngine {
     trackVolume = 1,
     trackCutoff = Infinity,
     trackResonance = 0.707,
+    trackTune = 1,
+    trackPunch = 0,
+    trackSnap = 0.005,
+    trackDecay = 0.25,
   ) {
     const sampleIndex =
       instrument === 1 && velocity >= HARD_SNARE_VELOCITY
@@ -143,23 +147,51 @@ export class WavDrumEngine {
 
     const source = this.context.createBufferSource();
     source.buffer = buffer;
-    source.playbackRate.setValueAtTime(0.99 + Math.random() * 0.02, startAt);
+    const tune = 0.65 + ((trackTune - 0.5) / 7.5) * 1.55;
+    source.playbackRate.setValueAtTime(
+      tune * (0.99 + Math.random() * 0.02),
+      startAt,
+    );
 
     const filter = this.context.createBiquadFilter();
     filter.type = "lowpass";
-    filter.frequency.setValueAtTime(
-      Math.min(
-        this.context.sampleRate * 0.45,
-        trackCutoff,
-        700 + velocity * 17300,
-      ),
-      startAt,
+    const baseCutoff = Math.min(
+      this.context.sampleRate * 0.45,
+      trackCutoff,
+      700 + velocity * 17300,
+    );
+    const punchAmount = trackPunch / 500;
+    const punchCutoff = Math.min(
+      this.context.sampleRate * 0.45,
+      baseCutoff * (1 + punchAmount * 0.35),
+    );
+    filter.frequency.setValueAtTime(punchCutoff, startAt);
+    filter.frequency.exponentialRampToValueAtTime(
+      Math.max(20, baseCutoff),
+      startAt + Math.max(0.02, trackSnap + 0.08),
     );
     filter.Q.setValueAtTime(trackResonance, startAt);
 
     const gain = this.context.createGain();
-    const gainLevel = velocity * velocity * trackVolume;
-    gain.gain.setValueAtTime(gainLevel, startAt);
+    const punchBoost = 1 + punchAmount * 0.45;
+    const gainLevel = velocity * velocity * trackVolume * punchBoost;
+    gain.gain.setValueAtTime(
+      Math.min(1, Math.max(0.0001, gainLevel * 0.08)),
+      startAt,
+    );
+    gain.gain.linearRampToValueAtTime(
+      Math.max(0.0001, gainLevel),
+      startAt + Math.max(0.001, trackSnap),
+    );
+    const decayScale = 0.35 + (trackDecay / 1.5) * 1.9;
+    const decayDuration = Math.max(
+      trackSnap + 0.02,
+      Math.min(8, buffer.duration * decayScale),
+    );
+    gain.gain.exponentialRampToValueAtTime(
+      0.0001,
+      startAt + decayDuration,
+    );
     source.connect(filter);
     filter.connect(gain);
     connectDrumVoice(
@@ -174,6 +206,7 @@ export class WavDrumEngine {
 
     const maxOffset = Math.max(0, buffer.duration - 0.0001);
     source.start(startAt, Math.min(Math.random() * 0.002, maxOffset));
+    source.stop(startAt + decayDuration + 0.02);
     return true;
   }
 
@@ -637,7 +670,18 @@ export function createAudioEngine({
     const delayMs = Math.max(0, (now - ctx.currentTime) * 1000);
     if (delayMs > 4) setTimeout(() => flashPad(pIdx), delayMs);
     else requestAnimationFrame(() => flashPad(pIdx));
-    if (wavDrums.play(pIdx, vel, now, t.vol, t.cut, t.res)) return;
+    if (wavDrums.play(
+      pIdx,
+      vel,
+      now,
+      t.vol,
+      t.cut,
+      t.res,
+      t.ratio,
+      t.mod,
+      t.att,
+      t.rel,
+    )) return;
     const vol = t.vol * vel;
 
     // K1 ratio (0.5..8 -> tune 0.5x..2.2x), K2 mod (punch), K3 att (snap), K4 rel (decay scale), K5 cut, K6 res, K7 dly
