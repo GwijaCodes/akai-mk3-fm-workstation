@@ -132,8 +132,9 @@ export function hydrateProjectState(data, transport, targetTracks) {
   if (typeof data.prob === "number") nextTransport.prob = Math.max(10, Math.min(100, data.prob));
   if (typeof data.activePat === "number") nextTransport.activePat = Math.max(0, Math.min(3, data.activePat));
   if (typeof data.chainEnabled === "boolean") nextTransport.chainEnabled = data.chainEnabled;
-  if (["1/16", "1/32", "1/16T"].includes(data.scaleMode)) nextTransport.scaleMode = data.scaleMode;
-  if (data.page === 0 || data.page === 1) nextTransport.page = data.page;
+  if (data.scaleMode === "1/16T") nextTransport.scaleMode = "1/64";
+  else if (["1/16", "1/32", "1/64"].includes(data.scaleMode)) nextTransport.scaleMode = data.scaleMode;
+  if (Number.isInteger(data.page) && data.page >= 0 && data.page <= 3) nextTransport.page = data.page;
 
   data.tracks.forEach((src, i) => {
     const dst = targetTracks[i];
@@ -144,7 +145,7 @@ export function hydrateProjectState(data, transport, targetTracks) {
     });
     if (Array.isArray(src.patterns) && src.patterns.length === 4) {
       if (data.version >= 2 || data.ppqn === 96) {
-        const defaultDuration = { "1/16": 24, "1/32": 12, "1/16T": 16 }[nextTransport.scaleMode] || 24;
+        const defaultDuration = { "1/16": 24, "1/32": 12, "1/64": 6 }[nextTransport.scaleMode] || 24;
         dst.patterns = src.patterns.map(pattern => {
           if (!Array.isArray(pattern)) return [];
           return pattern.map(event => copyPatternEvent(event, i < 3 ? defaultDuration : null)).filter(event =>

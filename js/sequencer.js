@@ -5,13 +5,19 @@ export const TICKS_PER_HALF_BAR = TICKS_PER_BAR / 2;
 export const GRID_TICKS = {
   "1/16": 24,
   "1/32": 12,
-  "1/16T": 16
+  "1/64": 6
 };
 
 const GRID_SLOTS = {
   "1/16": 16,
   "1/32": 16,
-  "1/16T": 12
+  "1/64": 16
+};
+
+export const GRID_PAGES = {
+  "1/16": 1,
+  "1/32": 2,
+  "1/64": 4
 };
 
 export function passesProbability(probability) {
@@ -26,8 +32,9 @@ export function gridToTick(index, scale, page = 0) {
   const slots = GRID_SLOTS[scale];
   if (!Number.isInteger(index) || !slots || index < 0 || index >= slots) return null;
   if (scale === "1/16") return index * GRID_TICKS[scale];
-  if (page !== 0 && page !== 1) return null;
-  return page * TICKS_PER_HALF_BAR + index * GRID_TICKS[scale];
+  const pageCount = GRID_PAGES[scale];
+  if (!pageCount || !Number.isInteger(page) || page < 0 || page >= pageCount) return null;
+  return (page * slots + index) * GRID_TICKS[scale];
 }
 
 export function tickToGrid(tick, scale) {
@@ -40,12 +47,13 @@ export function tickToGrid(tick, scale) {
     };
   }
 
-  const page = Math.floor(tick / TICKS_PER_HALF_BAR);
-  const localTick = tick % TICKS_PER_HALF_BAR;
+  const slots = GRID_SLOTS[scale];
+  const globalIndex = Math.floor(tick / GRID_TICKS[scale]);
+  const page = Math.floor(globalIndex / slots);
   return {
     page,
-    index: Math.floor(localTick / GRID_TICKS[scale]),
-    subTick: localTick % GRID_TICKS[scale]
+    index: globalIndex % slots,
+    subTick: tick % GRID_TICKS[scale]
   };
 }
 

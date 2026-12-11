@@ -29,6 +29,7 @@ import {
   tickDurationSeconds,
   tickToGrid,
   GRID_TICKS,
+  GRID_PAGES,
 } from "./sequencer.js";
 import { hasWebMIDIAccess } from "./midi.js";
 import { renderSegmentDisplay } from "./ui.js";
@@ -224,6 +225,7 @@ import { renderSegmentDisplay } from "./ui.js";
     chainEnabled = transport.chainEnabled;
     scaleMode = transport.scaleMode;
     page = scaleMode === "1/16" ? 0 : transport.page;
+    page = Math.max(0, Math.min(GRID_PAGES[scaleMode] - 1, page));
     pageAutoFollow = true;
 
     tracks.forEach((dst, i) => {
@@ -1185,9 +1187,8 @@ import { renderSegmentDisplay } from "./ui.js";
       stepEls[i].classList.toggle("filled", on);
       stepEls[i].classList.toggle("sub-hit", hasSubHit);
       stepEls[i].classList.toggle("gate-covered", hasGateCoverage);
-      const disabled = scaleMode === "1/16T" && i >= 12;
-      stepEls[i].classList.toggle("disabled", disabled);
-      stepEls[i].setAttribute("aria-disabled", String(disabled));
+      stepEls[i].classList.remove("disabled");
+      stepEls[i].setAttribute("aria-disabled", "false");
       if (visibleEvents.length > 1) stepEls[i].dataset.r = visibleEvents.length;
       else delete stepEls[i].dataset.r;
     }
@@ -1202,13 +1203,13 @@ import { renderSegmentDisplay } from "./ui.js";
       .forEach((led) =>
         led.classList.toggle("on", led.dataset.scaleLed === scaleMode),
       );
-    const first = document.getElementById("pageFirstBtn");
-    const second = document.getElementById("pageSecondBtn");
-    first.classList.toggle("active", page === 0);
-    second.classList.toggle("active", page === 1);
-    first.setAttribute("aria-pressed", String(page === 0));
-    second.setAttribute("aria-pressed", String(page === 1));
-    second.disabled = scaleMode === "1/16";
+    const pageCount = GRID_PAGES[scaleMode];
+    const previous = document.getElementById("pagePrevBtn");
+    const next = document.getElementById("pageNextBtn");
+    previous.disabled = page <= 0;
+    next.disabled = page >= pageCount - 1;
+    previous.setAttribute("aria-label", `Previous steps (page ${page + 1} of ${pageCount})`);
+    next.setAttribute("aria-label", `Next steps (page ${page + 1} of ${pageCount})`);
   }
 
   function renderPatternBtns() {
@@ -1234,12 +1235,9 @@ import { renderSegmentDisplay } from "./ui.js";
     if (scaleMode === "1/16") {
       page = 0;
       pageAutoFollow = true;
-    } else if (manual && nextPage === page) {
-      pageAutoFollow = true;
-      const position = tickToGrid(playTick, scaleMode);
-      if (isPlaying && position) page = position.page;
     } else {
-      page = nextPage;
+      const pageCount = GRID_PAGES[scaleMode];
+      page = Math.max(0, Math.min(pageCount - 1, nextPage));
       if (manual) pageAutoFollow = false;
     }
     setPlayheadUI(-1);
@@ -1254,7 +1252,7 @@ import { renderSegmentDisplay } from "./ui.js";
     scheduleSave();
   };
   document.getElementById("scaleBtn").onclick = () => {
-    const scales = ["1/16", "1/32", "1/16T"];
+    const scales = ["1/16", "1/32", "1/64"];
     scaleMode = scales[(scales.indexOf(scaleMode) + 1) % scales.length];
     page = 0;
     pageAutoFollow = true;
@@ -1263,8 +1261,8 @@ import { renderSegmentDisplay } from "./ui.js";
     renderSteps();
     scheduleSave();
   };
-  document.getElementById("pageFirstBtn").onclick = () => setPage(0);
-  document.getElementById("pageSecondBtn").onclick = () => setPage(1);
+  document.getElementById("pagePrevBtn").onclick = () => setPage(page - 1);
+  document.getElementById("pageNextBtn").onclick = () => setPage(page + 1);
 
   document.querySelectorAll(".pat-btn").forEach((b) => {
     b.onclick = () => selectPattern(parseInt(b.dataset.pat));
